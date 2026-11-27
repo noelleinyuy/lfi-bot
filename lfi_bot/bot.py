@@ -215,9 +215,9 @@ async def show_correct_scores(date_str, page, context):
 
 # --- ADMIN DATABASE UPDATE LOGIC ---
 async def update_database_task(update: Update, context: ContextTypes.DEFAULT_TYPE, query):
-    await query.edit_message_text("⏳ <b>Updating Database...</b>\nFetching <b>recent</b> matches (last 3 days).", parse_mode=ParseMode.HTML)
+    await query.edit_message_text("⏳ <b>Updating Database...</b>\nFetching matches from the last 365 days.", parse_mode=ParseMode.HTML)
     end_date = date.today()
-    start_date = end_date - timedelta(days=3) 
+    start_date = end_date - timedelta(days=365)
     total_saved = 0
     for league_id in LEAGUES:
         try:
