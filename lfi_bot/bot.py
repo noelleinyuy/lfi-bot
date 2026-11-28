@@ -18,6 +18,11 @@ async def check_access(update: Update):
     user_id = update.effective_user.id
     with get_connection() as conn:
         user = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        if not user:
+            # If the user doesn't exist, add them automatically
+            conn.execute("INSERT OR IGNORE INTO users (user_id) VALUES (?)", (user_id,))
+            conn.commit()
+            user = conn.execute("SELECT user_id FROM users WHERE user_id = ?", (user_id,)).fetchone()
     return user is not None
 
 def get_main_menu():
@@ -29,8 +34,15 @@ def get_main_menu():
     return ReplyKeyboardMarkup(keyboard, resize_keyboard=True, is_persistent=True)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await check_access(update): return
-    await update.message.reply_text("⚽ Welcome to LFI BOT!\n\nUse the menu below to navigate.", reply_markup=get_main_menu())
+    # Add user to DB and show menu
+    await check_access(update)
+    await update.message.reply_text(
+        "⚽ <b>Welcome to LFI BOT!</b>\n\n"
+        "Live Football Intelligence is now online.\n"
+        "Use the menu below to navigate.",
+        reply_markup=get_main_menu(),
+        parse_mode=ParseMode.HTML
+    )
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await check_access(update): return
