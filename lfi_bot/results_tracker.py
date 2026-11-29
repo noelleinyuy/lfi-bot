@@ -5,9 +5,9 @@ import requests
 
 from .config import SPORTMONKS_API_TOKEN
 from .database import get_connection
+from .sportmonks import TRACKED_LEAGUES as LEAGUES
 
 BASE_URL = "https://api.sportmonks.com/v3/football"
-LEAGUES = [8, 82, 271, 501, 564, 384, 301, 2]
 
 
 def fetch_results(league_id, start_date, end_date):

@@ -8,7 +8,7 @@ from .config import SPORTMONKS_API_TOKEN
 from .database import get_connection
 
 BASE_URL = "https://api.sportmonks.com/v3/football"
-TRACKED_LEAGUES = [8, 82, 271, 501]
+TRACKED_LEAGUES = [8, 82, 271, 501, 564, 384, 301, 2]
 
 def create_session():
     session = requests.Session()
@@ -53,9 +53,17 @@ def get_fixtures(match_date=None):
         match_date = date.today().isoformat()
     data = request_fixtures(
         f"fixtures/date/{match_date}",
-        {"include": "participants,scores,state,league"}
+        {"include": "participants;scores;state;league"}
     )
-    return [f for f in data if f.get("league_id") in TRACKED_LEAGUES or (f.get("league") and f["league"].get("id") in TRACKED_LEAGUES)]
+    return [fixture for fixture in data if _is_tracked_league(fixture)]
+
+def _is_tracked_league(fixture):
+    if fixture.get("league_id") in TRACKED_LEAGUES:
+        return True
+    league = fixture.get("league") or {}
+    if isinstance(league, list):
+        return any(item.get("id") in TRACKED_LEAGUES for item in league if isinstance(item, dict))
+    return isinstance(league, dict) and league.get("id") in TRACKED_LEAGUES
 
 def extract_teams(fixture):
     home_team, away_team = None, None
