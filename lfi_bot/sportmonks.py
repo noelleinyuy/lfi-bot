@@ -10,6 +10,20 @@ from .database import get_connection
 BASE_URL = "https://api.sportmonks.com/v3/football"
 TRACKED_LEAGUES = [8, 82, 271, 501, 564, 384, 301, 2]
 
+
+from email.utils import parsedate_to_datetime
+
+def get_real_date():
+    try:
+        # Ask Google for the real date via HTTP headers, ignoring local PC clock
+        r = requests.head("https://www.google.com", timeout=3)
+        date_str = r.headers.get("Date")
+        if date_str:
+            return parsedate_to_datetime(date_str).date()
+    except Exception:
+        pass
+    return date.today() # Fallback to PC clock if offline
+
 def create_session():
     session = requests.Session()
     retry = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=["GET"])
@@ -38,7 +52,7 @@ def get_live_fixtures():
     from datetime import date
     # Fetch today's fixtures instead of the unsupported 'inplay' endpoint
     data = request_fixtures(
-        f"fixtures/date/{date.today().isoformat()}",
+        f"fixtures/date/{get_real_date().isoformat()}",
         {"include": "participants,scores,state,league"}
     )
     live = []
@@ -50,7 +64,7 @@ def get_live_fixtures():
 
 def get_fixtures(match_date=None):
     if match_date is None:
-        match_date = date.today().isoformat()
+        match_date = get_real_date().isoformat()
     data = request_fixtures(
         f"fixtures/date/{match_date}",
         {"include": "participants;scores;state;league"}

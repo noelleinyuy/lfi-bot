@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, date
 from .config import TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_USER_ID, ADMIN_PASSWORD
 from .database import initialize_database, get_connection, seed_admin
 from .team_analysis import analyze_team
-from .sportmonks import get_live_fixtures, extract_teams, extract_scores, get_fixtures
+from .sportmonks import get_live_fixtures, extract_teams, extract_scores, get_fixtures, get_real_date
 from .alerts import monitor_live_matches
 from .prediction_engine import predict_match
 from .h2h import get_h2h
@@ -57,7 +57,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def get_calendar_keyboard():
     keyboard = []
-    today = datetime.now()
+    today = get_real_date()
     for i in range(7):
         day = today + timedelta(days=i)
         date_str = day.strftime("%Y-%m-%d")
@@ -228,7 +228,7 @@ async def show_correct_scores(date_str, page, context):
 # --- ADMIN DATABASE UPDATE LOGIC ---
 async def update_database_task(update: Update, context: ContextTypes.DEFAULT_TYPE, query):
     await query.edit_message_text("⏳ <b>Updating Database...</b>\nFetching matches from the last 365 days.", parse_mode=ParseMode.HTML)
-    end_date = date.today()
+    end_date = get_real_date()
     start_date = end_date - timedelta(days=365)
     total_saved = 0
     for league_id in LEAGUES:
@@ -431,7 +431,7 @@ async def view_alerts(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def today_fixtures(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await check_access(update): return
-    date_str = datetime.now().strftime("%Y-%m-%d")
+    date_str = get_real_date().isoformat()
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action=ChatAction.TYPING)
     msg = await update.message.reply_text("🔄 Fetching...")
     await msg.edit_text(await fetch_fixtures_for_date(date_str), parse_mode=ParseMode.HTML)
