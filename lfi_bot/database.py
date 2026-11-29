@@ -1,7 +1,8 @@
-﻿import sqlite3
+import os
+import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent.parent / "data" / "lfi_bot.sqlite3"
+DB_PATH = Path(os.getenv("DB_PATH", Path(__file__).resolve().parent.parent / "data" / "lfi_bot.sqlite3"))
 
 def get_connection():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
