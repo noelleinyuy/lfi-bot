@@ -22,6 +22,12 @@ def request_fixtures(endpoint, params=None):
     if params:
         request_params.update(params)
     response = session.get(f"{BASE_URL}/{endpoint}", params=request_params, timeout=20)
+    
+    # Sportmonks returns a 404 if no fixtures exist for a specific date/query
+    # We catch it here and return an empty list instead of crashing
+    if response.status_code == 404:
+        return []
+        
     response.raise_for_status()
     result = response.json()
     if result.get("errors"):
