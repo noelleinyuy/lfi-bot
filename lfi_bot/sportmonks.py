@@ -29,20 +29,18 @@ def request_fixtures(endpoint, params=None):
     return result.get("data") or []
 
 def get_live_fixtures():
-    # FIXED: Fetching today's fixtures instead of the unsupported 'inplay' endpoint
+    from datetime import date
+    # Fetch today's fixtures instead of the unsupported 'inplay' endpoint
     data = request_fixtures(
         f"fixtures/date/{date.today().isoformat()}",
         {"include": "participants,scores,state,league"}
     )
-    live_matches = []
+    live = []
     for f in data:
-        league_id = f.get("league_id") or (f.get("league") or {}).get("id")
-        if league_id not in TRACKED_LEAGUES:
-            continue
         state = (f.get("state") or {}).get("name", "")
-        if state not in ["Not Started", "Full Time", "Half Time", "Finished", "Postponed", "Cancelled"]:
-            live_matches.append(f)
-    return live_matches
+        if state not in ["Not Started", "Full Time", "Half Time", "Finished", "Postponed", "Cancelled", ""]:
+            live.append(f)
+    return live
 
 def get_fixtures(match_date=None):
     if match_date is None:
