@@ -1,34 +1,32 @@
 ﻿import requests
 import json
-from datetime import date
+from datetime import date, datetime
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from email.utils import parsedate_to_datetime
 
 from .config import SPORTMONKS_API_TOKEN
 from .database import get_connection
 
 BASE_URL = "https://api.sportmonks.com/v3/football"
-TRACKED_LEAGUES = [8, 82, 271, 501, 564, 384, 301, 2]
-
-
-from email.utils import parsedate_to_datetime
-
-def get_real_date():
-    try:
-        # Ask Google for the real date via HTTP headers, ignoring local PC clock
-        r = requests.head("https://www.google.com", timeout=3)
-        date_str = r.headers.get("Date")
-        if date_str:
-            return parsedate_to_datetime(date_str).date()
-    except Exception:
-        pass
-    return date.today() # Fallback to PC clock if offline
+TRACKED_LEAGUES = [8, 82, 271, 501]
 
 def create_session():
     session = requests.Session()
     retry = Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=["GET"])
     session.mount("https://", HTTPAdapter(max_retries=retry))
     return session
+
+def get_real_date():
+    try:
+        r = requests.head("https://www.google.com", timeout=3)
+        date_str = r.headers.get("Date")
+        if date_str:
+            return parsedate_to_datetime(date_str).date()
+    except Exception:
+        pass
+    # Fallback to today's date if offline, relying on Railway's correct clock
+    return date.today()
 
 def request_fixtures(endpoint, params=None):
     session = create_session()
@@ -37,8 +35,6 @@ def request_fixtures(endpoint, params=None):
         request_params.update(params)
     response = session.get(f"{BASE_URL}/{endpoint}", params=request_params, timeout=20)
     
-    # Sportmonks returns a 404 if no fixtures exist for a specific date/query
-    # We catch it here and return an empty list instead of crashing
     if response.status_code == 404:
         return []
         
@@ -49,35 +45,28 @@ def request_fixtures(endpoint, params=None):
     return result.get("data") or []
 
 def get_live_fixtures():
-    from datetime import date
-    # Fetch today's fixtures instead of the unsupported 'inplay' endpoint
     data = request_fixtures(
         f"fixtures/date/{get_real_date().isoformat()}",
         {"include": "participants,scores,state,league"}
     )
-    live = []
+    live_matches = []
     for f in data:
+        league_id = f.get("league_id") or (f.get("league") or {}).get("id")
+        if league_id not in TRACKED_LEAGUES:
+            continue
         state = (f.get("state") or {}).get("name", "")
         if state not in ["Not Started", "Full Time", "Half Time", "Finished", "Postponed", "Cancelled", ""]:
-            live.append(f)
-    return live
+            live_matches.append(f)
+    return live_matches
 
 def get_fixtures(match_date=None):
     if match_date is None:
         match_date = get_real_date().isoformat()
     data = request_fixtures(
         f"fixtures/date/{match_date}",
-        {"include": "participants;scores;state;league"}
+        {"include": "participants,scores,state,league"}
     )
-    return [fixture for fixture in data if _is_tracked_league(fixture)]
-
-def _is_tracked_league(fixture):
-    if fixture.get("league_id") in TRACKED_LEAGUES:
-        return True
-    league = fixture.get("league") or {}
-    if isinstance(league, list):
-        return any(item.get("id") in TRACKED_LEAGUES for item in league if isinstance(item, dict))
-    return isinstance(league, dict) and league.get("id") in TRACKED_LEAGUES
+    return [f for f in data if f.get("league_id") in TRACKED_LEAGUES or (f.get("league") and f["league"].get("id") in TRACKED_LEAGUES)]
 
 def extract_teams(fixture):
     home_team, away_team = None, None
